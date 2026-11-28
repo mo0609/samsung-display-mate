@@ -12,8 +12,10 @@ private let log = Logger(subsystem: "com.ethanpan.SamsungDisplayMate", category:
         case noMonitor, displayAway, connecting, connected, needsPairing, unreachable(String)
     }
 
-    var settings: AppSettings { didSet { if settings != oldValue { settings.save(); syncKeyTap() } } }
-    private(set) var status: Status = .noMonitor { didSet { if status != oldValue { log.notice("status: \(self.statusText, privacy: .public)") } } }
+    var settings: AppSettings { didSet { if settings != oldValue { settings.save(); syncKeyTap(); follower.update() } } }
+    private(set) var status: Status = .noMonitor {
+        didSet { if status != oldValue { log.notice("status: \(self.statusText, privacy: .public)"); follower.update() } }
+    }
     private(set) var values: [Setting: JSONValue] = [:]
     private(set) var available: Set<Setting> = []
     private(set) var discovered: [DiscoveredMonitor] = []
@@ -35,11 +37,13 @@ private let log = Logger(subsystem: "com.ethanpan.SamsungDisplayMate", category:
     @ObservationIgnored private var tickCount = 0
     @ObservationIgnored private var knob = KnobAccelerator()
     @ObservationIgnored private let feedback = VolumeFeedback()
+    @ObservationIgnored private let follower = BrightnessFollower()
 
     var activeMonitor: PairedMonitor? { settings.monitors.first { $0.id == activeMonitorID } }
     var activeDisplay: DisplayInfo? { activeMonitor.flatMap { m in displays.first { matches(m, $0) } } }
     var isConnected: Bool { status == .connected }
     var keysActive: Bool { keys.isRunning }
+    var hasBuiltInDisplay: Bool { MacBrightness.builtInDisplay != nil }
 
     var statusText: String {
         switch status {
@@ -78,6 +82,12 @@ private let log = Logger(subsystem: "com.ethanpan.SamsungDisplayMate", category:
         touchBar.read = { [unowned self] in (int(.backlight), int(.volume)) }
         touchBar.setBrightness = { [unowned self] in set(.backlight, .int($0)) }
         touchBar.setVolume = { [unowned self] in set(.volume, .int($0)) }
+        follower.settings = { [unowned self] in settings.brightnessSync }
+        follower.canWrite = { [unowned self] in isConnected && available.contains(.backlight) }
+        follower.current = { [unowned self] in int(.backlight) }
+        follower.currentTone = { [unowned self] in string(.colorTone) }
+        follower.write = { [unowned self] in set(.backlight, .int($0)) }
+        follower.writeTone = { [unowned self] tone in if available.contains(.colorTone) { set(.colorTone, .string(tone)) } }
         watcher = DisplayWatcher { [unowned self] in reconcile() }
         discovery.onChange = { [unowned self] found in discoveryChanged(found) }
         discovery.start()
@@ -201,7 +211,7 @@ private let log = Logger(subsystem: "com.ethanpan.SamsungDisplayMate", category:
 
     func refreshQuick() async {
         guard let client, let queue, await queue.isIdle else { return }
-        for s in [Setting.backlight, .volume, .mute, .gameMode, .inputSource] where available.contains(s) {
+        for s in [Setting.backlight, .volume, .mute, .gameMode, .inputSource, .colorTone] where available.contains(s) {
             if let v = try? await client.read(s) { values[s] = v }
         }
     }
@@ -350,7 +360,8 @@ private let log = Logger(subsystem: "com.ethanpan.SamsungDisplayMate", category:
         let fine = flags.contains(.shift) && flags.contains(.option)
         switch key {
         case .brightnessUp, .brightnessDown:
-            guard Displays.pointerIsOn(display.id) else { return false }
+            // While synced, the keys change the Mac's display as usual and the monitor follows.
+            guard !follower.isFollowing, Displays.pointerIsOn(display.id) else { return false }
             let v = KeyStep.brightness(int(.backlight), up: key == .brightnessUp, fine: fine, in: 0...50)
             set(.backlight, .int(v))
             showLevel(.brightness, Double(v) / 50, on: display)
