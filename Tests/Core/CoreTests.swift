@@ -99,4 +99,27 @@ final class CoreTests: XCTestCase {
         s.save(d)
         XCTAssertEqual(AppSettings.load(d), s)
     }
+    func testBrightnessSyncMapping() {
+        var s = BrightnessSync()
+        XCTAssertEqual(s.target(forMac: 0, in: 0...50), 0)
+        XCTAssertEqual(s.target(forMac: 0.5, in: 0...50), 25)
+        XCTAssertEqual(s.target(forMac: 1, in: 0...50), 50)
+        s.offset = 10
+        XCTAssertEqual(s.target(forMac: 0.5, in: 0...50), 30)
+        XCTAssertEqual(s.target(forMac: 0.95, in: 0...50), 50)
+        s.offset = -20
+        XCTAssertEqual(s.target(forMac: 0.1, in: 0...50), 0)
+    }
+    func testBrightnessRampReachesTarget() {
+        var v = 0, steps = 0
+        while v != 50 { let n = BrightnessSync.rampStep(from: v, to: 50); XCTAssertGreaterThan(n, v); XCTAssertLessThanOrEqual(n, 50); v = n; steps += 1 }
+        XCTAssertLessThan(steps, 30)
+        XCTAssertEqual(BrightnessSync.rampStep(from: 20, to: 19), 19)
+        XCTAssertEqual(BrightnessSync.rampStep(from: 7, to: 7), 7)
+    }
+    func testOldSettingsDecodeWithoutSync() throws {
+        let s = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"handleKeys":false}"#.utf8))
+        XCTAssertFalse(s.handleKeys)
+        XCTAssertEqual(s.brightnessSync, BrightnessSync())
+    }
 }
