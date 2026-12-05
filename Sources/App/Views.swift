@@ -360,7 +360,7 @@ struct AutomationTab: View {
                 Text("Brightness sync")
             } footer: {
                 Text(model.hasBuiltInDisplay
-                     ? "The monitor follows the Mac's built-in display: brightness keys, Touch Bar, Control Center and automatic brightness. The offset adds to the Mac's level, because panels look different at the same percentage. Moving the monitor's own slider lasts until the Mac's brightness changes again."
+                     ? "The monitor follows the Mac's built-in display: brightness keys, Touch Bar, Control Center and automatic brightness. The offset makes the monitor brighter or darker than the Mac, because panels look different at the same percentage. Both displays still change with every key press. Moving the monitor's own slider lasts until the Mac's brightness changes again."
                      : "Needs the Mac's built-in display, so it's off in clamshell mode and on desktop Macs.")
             }
             Section("Schedule") {
