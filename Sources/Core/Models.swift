@@ -125,6 +125,13 @@ public struct BrightnessSync: Codable, Equatable, Sendable {
         return min(max(v, range.lowerBound), range.upperBound)
     }
 
+    /// One brightness key press on the Mac's display, in 1/16 steps like macOS, or 1/64 for fine steps.
+    public static func macStep(_ level: Double, up: Bool, fine: Bool) -> Double {
+        let steps = fine ? 64.0 : 16.0
+        let next = ((min(max(level, 0), 1) * steps).rounded() + (up ? 1 : -1)) / steps
+        return min(max(next, 0), 1)
+    }
+
     /// One step of a smooth transition: bigger steps when far away, single steps near the end.
     public static func rampStep(from current: Int, to target: Int) -> Int {
         let distance = target - current

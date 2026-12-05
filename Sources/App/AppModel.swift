@@ -360,8 +360,19 @@ private let log = Logger(subsystem: "com.ethanpan.SamsungDisplayMate", category:
         let fine = flags.contains(.shift) && flags.contains(.option)
         switch key {
         case .brightnessUp, .brightnessDown:
-            // While synced, the keys change the Mac's display as usual and the monitor follows.
-            guard !follower.isFollowing, Displays.pointerIsOn(display.id) else { return false }
+            // While synced, the keys change the Mac's built-in display wherever the pointer is, and the monitor follows.
+            // The app does this itself, because macOS sends the keys to the main display, which may be the monitor.
+            if follower.isFollowing, let level = MacBrightness.level() {
+                let next = BrightnessSync.macStep(level, up: key == .brightnessUp, fine: fine)
+                guard MacBrightness.set(next) else { return false }
+                follower.pollNow()
+                if settings.showHUD {
+                    hud.show(.brightness, level: next, title: "MacBook & \(display.name)",
+                             on: NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) })
+                }
+                return true
+            }
+            guard Displays.pointerIsOn(display.id) else { return false }
             let v = KeyStep.brightness(int(.backlight), up: key == .brightnessUp, fine: fine, in: 0...50)
             set(.backlight, .int(v))
             showLevel(.brightness, Double(v) / 50, on: display)
