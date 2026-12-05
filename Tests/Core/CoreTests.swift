@@ -105,10 +105,15 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(s.target(forMac: 0.5, in: 0...50), 25)
         XCTAssertEqual(s.target(forMac: 1, in: 0...50), 50)
         s.offset = 10
-        XCTAssertEqual(s.target(forMac: 0.5, in: 0...50), 30)
-        XCTAssertEqual(s.target(forMac: 0.95, in: 0...50), 50)
+        XCTAssertEqual(s.target(forMac: 0, in: 0...50), 5)
+        XCTAssertEqual(s.target(forMac: 0.5, in: 0...50), 28)
+        XCTAssertEqual(s.target(forMac: 1, in: 0...50), 50)
         s.offset = -20
-        XCTAssertEqual(s.target(forMac: 0.1, in: 0...50), 0)
+        XCTAssertEqual(s.target(forMac: 0.1, in: 0...50), 4)
+        XCTAssertEqual(s.target(forMac: 1, in: 0...50), 40)
+        // Even at the largest offset, every key step on a bright Mac still moves the monitor.
+        s.offset = 50
+        XCTAssertLessThan(s.target(forMac: 15.0 / 16, in: 0...50), s.target(forMac: 1, in: 0...50))
     }
     func testBrightnessRampReachesTarget() {
         var v = 0, steps = 0

@@ -98,7 +98,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
 public struct BrightnessSync: Codable, Equatable, Sendable {
     public static let offsetRange = -50...50
     public var enabled = false
-    /// Added to the Mac's level, in percentage points, because panels differ at the same percentage.
+    /// Makes the monitor brighter (+) or darker (−) than the Mac, in percent, because panels differ at the same percentage.
+    /// It bends the curve instead of shifting it, so both displays still move together over the whole range.
     public var offset = 0
     /// Moves the monitor in small steps instead of jumping.
     public var smooth = true
@@ -117,11 +118,15 @@ public struct BrightnessSync: Codable, Equatable, Sendable {
         nightShiftTone = try c.decodeIfPresent(String.self, forKey: .nightShiftTone) ?? d.nightShiftTone
     }
 
-    /// The monitor value for a Mac brightness of 0...1, with the offset applied and clamped to the monitor's range.
+    /// The monitor value for a Mac brightness of 0...1.
+    /// A positive offset raises the dark end (0 % → offset) and a negative one lowers the bright end (100 % → 100 % + offset),
+    /// so every change on the Mac still changes the monitor.
     public func target(forMac level: Double, in range: ClosedRange<Int>) -> Int {
-        let percent = min(max(level, 0), 1) * 100 + Double(offset)
+        let mac = min(max(level, 0), 1)
+        let o = Double(min(max(offset, Self.offsetRange.lowerBound), Self.offsetRange.upperBound)) / 100
+        let fraction = o >= 0 ? o + mac * (1 - o) : mac * (1 + o)
         let span = Double(range.upperBound - range.lowerBound)
-        let v = Int((Double(range.lowerBound) + percent / 100 * span).rounded())
+        let v = Int((Double(range.lowerBound) + fraction * span).rounded())
         return min(max(v, range.lowerBound), range.upperBound)
     }
 
