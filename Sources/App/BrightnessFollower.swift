@@ -11,6 +11,7 @@ private let log = Logger(subsystem: "com.ethanpan.SamsungDisplayMate", category:
 enum MacBrightness {
     private typealias GetFloat = @convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Float>) -> Int32
     private typealias GetDouble = @convention(c) (CGDirectDisplayID) -> Double
+    private typealias SetFloat = @convention(c) (CGDirectDisplayID, Float) -> Int32
 
     nonisolated(unsafe) private static let displayServices = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_LAZY)
     nonisolated(unsafe) private static let coreDisplay = dlopen("/System/Library/Frameworks/CoreDisplay.framework/CoreDisplay", RTLD_LAZY)
@@ -18,12 +19,28 @@ enum MacBrightness {
     private static let getBrightness: GetFloat? = displayServices
         .flatMap { dlsym($0, "DisplayServicesGetBrightness") }
         .map { unsafeBitCast($0, to: GetFloat.self) }
+    private static let setBrightness: SetFloat? = displayServices
+        .flatMap { dlsym($0, "DisplayServicesSetBrightness") }
+        .map { unsafeBitCast($0, to: SetFloat.self) }
+    /// Tells macOS the level changed, so Control Center's slider moves along.
+    private static let brightnessChanged: SetFloat? = displayServices
+        .flatMap { dlsym($0, "DisplayServicesBrightnessChanged") }
+        .map { unsafeBitCast($0, to: SetFloat.self) }
     private static let getUserBrightness: GetDouble? = coreDisplay
         .flatMap { dlsym($0, "CoreDisplay_Display_GetUserBrightness") }
         .map { unsafeBitCast($0, to: GetDouble.self) }
 
     static var builtInDisplay: CGDirectDisplayID? {
         Displays.online().first { CGDisplayIsBuiltin($0.id) != 0 }?.id
+    }
+
+    /// Sets the built-in display to 0...1. Returns false when that isn't possible.
+    @discardableResult static func set(_ level: Double) -> Bool {
+        guard let id = builtInDisplay, let setBrightness else { return false }
+        let value = Float(min(max(level, 0), 1))
+        guard setBrightness(id, value) == 0 else { return false }
+        _ = brightnessChanged?(id, value)
+        return true
     }
 
     /// 0...1, or nil when there's no built-in display or macOS won't say.
@@ -83,6 +100,9 @@ enum MacBrightness {
 
     /// True when sync is on and the Mac has a built-in display to follow.
     var isFollowing: Bool { settings().enabled && MacBrightness.builtInDisplay != nil }
+
+    /// Checks the Mac's brightness right away instead of at the next poll.
+    func pollNow() { if timer != nil { step(force: true) } }
 
     /// Call when settings or the connection change.
     func update() {
