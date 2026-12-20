@@ -1,9 +1,10 @@
 #!/bin/zsh
 # Builds the ad-hoc signed release zip in dist/. Requires Xcode and xcodegen.
+# usage: scripts/build-release.sh [version]   (defaults to MARKETING_VERSION in project.yml)
 # Hardened runtime stays off here: without a Team ID, library validation stops the app loading its own framework.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION=${1:-1.0.0}
+VERSION=${1:-$(sed -n 's/^ *MARKETING_VERSION: "\(.*\)"/\1/p' project.yml)}
 xcodegen generate
 rm -rf build/rel dist
 xcodebuild build -project SamsungDisplayMate.xcodeproj -scheme SamsungDisplayMate -configuration Release \
@@ -12,5 +13,5 @@ xcodebuild build -project SamsungDisplayMate.xcodeproj -scheme SamsungDisplayMat
   PROVISIONING_PROFILE_SPECIFIER= OTHER_CODE_SIGN_FLAGS=--timestamp=none \
   DEPLOYMENT_POSTPROCESSING=YES STRIP_INSTALLED_PRODUCT=YES COPY_PHASE_STRIP=YES
 mkdir dist
-ditto -c -k --keepParent "build/rel/Build/Products/Release/Samsung Display Mate.app" "dist/SamsungDisplayMate-$VERSION-arm64.zip"
+ditto -c -k --keepParent "build/rel/Build/Products/Release/Monikey.app" "dist/Monikey-$VERSION-arm64.zip"
 shasum -a 256 dist/*.zip

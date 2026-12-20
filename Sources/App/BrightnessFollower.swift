@@ -86,6 +86,8 @@ enum MacBrightness {
     var settings: () -> BrightnessSync = { BrightnessSync() }
     var canWrite: () -> Bool = { false }
     var current: () -> Int = { 0 }
+    /// The connected monitor's brightness scale (0...50 on most, 0...100 on some).
+    var range: () -> ClosedRange<Int> = { Setting.backlight.range ?? 0...50 }
     var currentTone: () -> String = { "" }
     var write: (Int) -> Void = { _ in }
     var writeTone: (String) -> Void = { _ in }
@@ -136,7 +138,7 @@ enum MacBrightness {
             if changed || lastOffset != s.offset {
                 lastMacLevel = level
                 lastOffset = s.offset
-                target = s.target(forMac: level, in: Setting.backlight.range ?? 0...50)
+                target = s.target(forMac: level, in: range())
             }
         }
 
